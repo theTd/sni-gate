@@ -1,0 +1,6 @@
+{
+  "force_quic_reject": true,
+  "ip_only_action": "socks5://127.0.0.1:7898",
+  "unmatched_action": "exit-default",
+  "stun_action": "tw-res"
+}

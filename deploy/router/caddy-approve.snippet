@@ -1,0 +1,64 @@
+# ============================================================================
+# caddy-approve.snippet — 追加到 /etc/caddy/Caddyfile 的站点块（Caddy v2）
+# ----------------------------------------------------------------------------
+# 现状（不要改）: 全局 auto_https off；既有站点在 tcp4/0.0.0.0:443 上复用
+#   /etc/haproxy/certs/example.com.fullchain + example.com.key。
+# 本块复用同一对证书，只加 Host: approve.* 的 vhost，反代到 sni-gate 的 Web UI
+#   （127.0.0.1:18080）。Basic Auth 是 Caddy 挡的第一层，sni-gate 自身鉴权是第二层。
+#
+# 渲染: 三个占位符由 `python scripts/render-configs.py` 从 secrets.env 填入
+#   {{APPROVE_DOMAIN}} / {{APPROVE_TLS_CERT}} / {{APPROVE_TLS_KEY}}
+#   {{APPROVE_ADMIN_USER}} / {{APPROVE_BASIC_AUTH_HASH}}
+#
+# 落盘步骤:
+#   1) cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.$(date +%Y%m%d%H%M%S)
+#   2) 把下面的 site block 追加进 /etc/caddy/Caddyfile（不要覆盖既有块）
+#   3) 生成密码哈希: caddy hash-password --plaintext '<你的密码>'
+#      把输出的 bcrypt 整串替换 {{APPROVE_BASIC_AUTH_HASH}}（不要加引号、不要转义 $）
+#   4) caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+#   5) /etc/init.d/caddy reload   （或 systemctl reload caddy）
+#
+# 注意:
+#   * bind 用 tcp4/0.0.0.0 —— 与既有监听面完全一致（仅 IPv4，避免抢 IPv6 的 443）。
+#     若 Caddy 版本不接受 `tcp4/` 前缀，写成 `bind 0.0.0.0` 语义等价。
+#   * sni-gate 只监听 127.0.0.1:18080，绝不把 UI 直接暴露到 WAN。
+#   * 不写 header_up X-Real-IP：Caddy 默认设置 X-Forwarded-For，
+#     sni-gate 只信任该头（见 pkg/ui/server.go 的 clientIP 逻辑）。
+# ============================================================================
+
+https://{{APPROVE_DOMAIN}}:443 {
+	bind tcp4/0.0.0.0
+
+	# 复用 haproxy 证书，绝不触发 ACME（auto_https off 已全局关闭）
+	tls {{APPROVE_TLS_CERT}} {{APPROVE_TLS_KEY}}
+
+	# Basic Auth 第一层：拒绝对 UI 的匿名访问
+	basic_auth {
+		{{APPROVE_ADMIN_USER}} {{APPROVE_BASIC_AUTH_HASH}}
+	}
+
+	# 反代到 sni-gate Web UI
+	reverse_proxy http://127.0.0.1:18080 {
+		header_up X-Forwarded-Port 443
+		header_up X-Forwarded-Proto https
+	}
+
+	encode zstd gzip
+
+	# 审计日志（与 healthz 的「无 access log」刻意不同）
+	log {
+		output file /var/log/caddy/approve.example.com.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		format console
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SNI Gate · 审批网关</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◈</span>
+    <div>
+      <h1>SNI Gate</h1>
+      <p>内联 SNI 审批网关 · 非 TLS 终止</p>
+    </div>
+  </div>
+  <div class="topbar-side">
+    <div class="work-mode" id="work-mode-bar" role="group" aria-label="工作模式">
+      <button class="wm-btn" type="button" data-mode="" title="严格审批：未命中域名进入审批队列并断开">严格审批</button>
+      <button class="wm-btn" type="button" data-mode="exit-default" title="免审批：未命中域名直走 exit-default">免审批 · default</button>
+      <button class="wm-btn" type="button" data-mode="socks5://127.0.0.1:7898" title="免审批：未命中域名走机场 SOCKS5 分流">免审批 · 机场分流</button>
+    </div>
+    <span class="wm-pill" id="work-mode-custom" hidden></span>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="queue" role="tab">待审批队列 <span class="pill" id="badge-queue">0</span></button>
+  <button class="tab" data-tab="rules" role="tab">已生效规则 <span class="pill" id="badge-rules">0</span></button>
+  <button class="tab" data-tab="sandbox" role="tab">沙箱范围 <span class="pill" id="badge-sandbox">0</span></button>
+  <button class="tab" data-tab="status" role="tab">活跃连接 &amp; 状态</button>
+</nav>
+
+<main>
+  <section id="tab-queue" class="tab-panel">
+    <div class="toolbar">
+      <label class="search"><span>搜索</span><input id="queue-search" type="search" placeholder="域名 / IP / 出口"></label>
+      <label class="check"><input type="checkbox" id="auto-sync" checked> 批准后自动同步 Mihomo</label>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="queue-refresh">刷新</button>
+      <button class="btn danger ghost" id="queue-clear">清空队列</button>
+    </div>
+    <div class="toolbar subbar" id="queue-defaults">
+      <label class="search"><span>默认粒度</span>
+        <select id="default-match-type">
+          <option value="domain_suffix">主域后缀</option>
+          <option value="domain_wildcard">通配符 (*.主域)</option>
+          <option value="domain">精确域名</option>
+          <option value="ip_cidr">纯 IP</option>
+        </select>
+      </label>
+      <label class="search"><span>默认有效期</span>
+        <select id="default-ttl">
+          <option value="0">永久</option>
+          <option value="3600">临时 · 1 小时</option>
+          <option value="86400">临时 · 24 小时</option>
+          <option value="604800">临时 · 7 天</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="auto-refresh" checked> 自动刷新</label>
+      <span class="spacer"></span>
+      <span class="muted" id="queue-defaults-hint"></span>
+    </div>
+    <div class="mode-banner" id="mode-banner" hidden>
+      <span class="mode-banner-tag">免审批中</span>
+      <span id="mode-banner-text"></span>
+    </div>
+    <p class="hint">队列按 eTLD+1 聚合。选择粒度与有效期后点击出口即完成审批；被拒绝或未匹配的连接会在写入队列后立即断开。</p>
+    <div id="queue-list" class="stack"></div>
+  </section>
+
+  <section id="tab-rules" class="tab-panel" hidden>
+    <div class="toolbar">
+      <label class="search"><span>筛选</span><input id="rules-search" type="search" placeholder="匹配内容 / 动作 / 备注"></label>
+      <span class="spacer"></span>
+      <button class="btn" id="rules-sync">同步到 Mihomo</button>
+      <button class="btn ghost" id="rules-refresh">刷新</button>
+      <button class="btn danger ghost" id="rules-clear" type="button">清空所有规则</button>
+    </div>
+    <div class="rule-form">
+      <label>类型
+        <select id="new-rule-type">
+          <option value="domain_wildcard">通配符 (domain_wildcard)</option>
+          <option value="domain_suffix">主域后缀 (domain_suffix)</option>
+          <option value="domain">精确域名 (domain)</option>
+          <option value="ip_cidr">纯 IP / CIDR (ip_cidr)</option>
+        </select>
+      </label>
+      <label class="grow">匹配内容
+        <input id="new-rule-pattern" type="text" placeholder="*.tailscale.com / derp*.tailscale.com / 203.0.113.0/24" spellcheck="false">
+      </label>
+      <label>动作
+        <select id="new-rule-action"></select>
+      </label>
+      <label>有效期
+        <select id="new-rule-ttl">
+          <option value="0">永久</option>
+          <option value="3600">1 小时</option>
+          <option value="86400">24 小时</option>
+          <option value="604800">7 天</option>
+        </select>
+      </label>
+      <label>备注
+        <input id="new-rule-note" type="text" placeholder="可选">
+      </label>
+      <button class="btn" id="new-rule-add" type="button">添加规则</button>
+    </div>
+    <p class="hint" id="sync-result" hidden></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>类型</th><th>匹配内容</th><th>动作</th><th>过期</th><th>创建</th><th>备注</th><th class="actions">操作</th></tr>
+        </thead>
+        <tbody id="rules-body"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="rules-empty" hidden>还没有生效规则。批准队列中的条目后会出现在这里。</p>
+  </section>
+
+  <section id="tab-sandbox" class="tab-panel" hidden>
+    <div class="rule-form">
+      <label class="grow">IP / 网段
+        <input id="sandbox-cidr" type="text" placeholder="10.0.1.11 / 10.0.1.0/24 / 100.64.1.10" spellcheck="false">
+      </label>
+      <label class="grow">MAC（可选）
+        <input id="sandbox-mac" type="text" placeholder="可选，留空自动发现" spellcheck="false">
+      </label>
+      <button class="btn" id="sandbox-add" type="button">加入沙箱</button>
+      <button class="btn ghost" id="sandbox-apply" type="button">刷新 IPv6 MAC</button>
+      <button class="btn ghost" id="sandbox-refresh" type="button">刷新</button>
+    </div>
+    <p class="hint" id="sandbox-hint"></p>
+    <p class="hint" id="sandbox-output" hidden></p>
+
+    <div class="section-head">
+      <h2>当前沙箱规则</h2>
+      <span class="muted" id="sandbox-entry-count"></span>
+    </div>
+    <p class="hint">沙箱内的设备改走审批链路：未放行的连接被拒绝，IPv6 按 MAC 阻断。网段条目没有单个 MAC，apply 时动态收集该网段内全部 MAC。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>网段 / IP</th><th>指定 MAC</th><th>IPv6 已拦截 MAC</th><th class="actions">操作（移出沙箱）</th></tr>
+        </thead>
+        <tbody id="sandbox-entries-body"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="sandbox-entries-empty" hidden>沙箱为空：当前没有任何设备被强制走审批链路。</p>
+
+    <div class="section-head">
+      <h2>局域网在线设备</h2>
+      <label class="search"><span>搜索</span><input id="sandbox-search" type="search" placeholder="IP / 主机名 / MAC"></label>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>IP</th><th>主机名</th><th>MAC</th><th>状态</th><th>沙箱状态</th><th class="actions">操作</th></tr>
+        </thead>
+        <tbody id="sandbox-devices-body"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="sandbox-devices-empty" hidden>没有发现局域网设备。</p>
+  </section>
+
+  <section id="tab-status" class="tab-panel" hidden>
+    <div class="cards" id="status-cards"></div>
+
+    <div class="card toggle-card">
+      <div>
+        <h3>工作模式（未命中域名默认策略）</h3>
+        <p class="muted">既没有命中显式规则、也不在默认直连列表里的域名按此策略处理。严格审批 = 写入审批队列并断开；免审批 = 直接走指定出口，不再进入队列，并携带嗅探到的域名让出口远程解析、按域名分流。只影响新建连接，不会断开已建立的连接。</p>
+      </div>
+      <select id="unmatched-action" aria-label="工作模式（未命中域名默认策略）"></select>
+    </div>
+
+    <div class="card toggle-card">
+      <div>
+        <h3>WebRTC / STUN 策略</h3>
+        <p class="muted">RFC 5389 STUN（UDP 或 TCP，任意端口，含 RFC 4571 分帧）在显式规则之后按此策略处理。阻断可避免 WebRTC 从 127.0.0.1:7898 泄漏真实出口 IP 造成的地址不匹配；留空则跟随纯 IP 默认策略。</p>
+      </div>
+      <select id="stun-action" aria-label="WebRTC / STUN 策略"></select>
+    </div>
+
+    <div class="card toggle-card">
+      <div>
+        <h3>纯 IP 默认策略（无 SNI 连接）</h3>
+        <p class="muted">没有任何 TLS / QUIC SNI 或 HTTP Host 的连接（含 UDP）在显式 ip_cidr 规则之后按此策略处理，不会进入审批队列。</p>
+      </div>
+      <select id="ip-only-action" aria-label="纯 IP 默认策略"></select>
+    </div>
+
+    <div class="card toggle-card">
+      <div>
+        <h3>强制 QUIC 退回 TCP</h3>
+        <p class="muted">开启后，未匹配规则的 UDP/443 会被立即拒绝并写入审批队列，让浏览器尽快改用 TCP/TLS，避免 UDP 黑洞造成的等待。</p>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="force-quic">
+        <span class="slider" aria-hidden="true"></span>
+      </label>
+    </div>
+
+    <div class="section-head">
+      <h2>活跃连接</h2>
+      <button class="btn ghost" id="conn-refresh">刷新</button>
+    </div>
+    <p class="hint">H2/H3 说明：审批与断开的作用域是单条连接（scope=connection）。同一域名新建的 QUIC 连接需要重新审批。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>协议</th><th>源 IP</th><th>域名</th><th>目标</th><th>出口</th><th>建立时间</th><th class="actions">操作</th></tr>
+        </thead>
+        <tbody id="conn-body"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="conn-empty" hidden>当前没有已批准的活跃连接。</p>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

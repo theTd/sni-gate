@@ -1,0 +1,38 @@
+#!/bin/sh
+# /etc/firewall.mihomo-normal — fw3 include (runs after firewall.sni_gate)
+# Verifies full SNI_GATE chain/route invariants before skipping fallback apply,
+# then atomically applies MIHOMO_NORMAL right after SNI_GATE.
+
+sni_gate_healthy() {
+	iptables -w 10 -t mangle -S PREROUTING 2>/dev/null | grep -q -- '-j SNI_GATE$' \
+		&& iptables -w 10 -t mangle -S SNI_GATE 2>/dev/null | grep -q -- '-p tcp -j TPROXY --on-port 18443 ' \
+		&& iptables -w 10 -t mangle -S SNI_GATE 2>/dev/null | grep -q -- '-p udp -j TPROXY --on-port 18443 ' \
+		&& iptables -w 10 -t nat -S PREROUTING 2>/dev/null | grep -q -- '-j SNI_GATE_NAT$' \
+		&& iptables -w 10 -t nat -S SNI_GATE_NAT 2>/dev/null | grep -q -- '--dport 53 -j DNAT ' \
+		&& iptables -w 10 -S FORWARD 2>/dev/null | grep -q -- '-j SNI_GATE_FWD$' \
+		&& iptables -w 10 -S SNI_GATE_FWD 2>/dev/null | grep -q -- '-j REJECT' \
+		&& ip6tables -w 10 -S FORWARD 2>/dev/null | grep -q -- '-j SNI_GATE_V6_FWD$' \
+		&& ip rule show 2>/dev/null | grep -q '^5090:.*fwmark 0x200/0x200 lookup 102[[:space:]]*$' \
+		&& ip route show table 102 2>/dev/null | grep -q '^local default dev lo'
+}
+
+if [ -x /usr/sbin/sni-gate-fw.sh ]; then
+	if sni_gate_healthy; then
+		:
+	else
+		if /usr/sbin/sni-gate-fw.sh apply >/dev/null 2>&1; then
+			:
+		else
+			logger -t firewall "sni-gate-fw.sh apply (fallback) failed (rc=$?)"
+		fi
+	fi
+fi
+
+if [ -x /usr/sbin/mihomo-normal-tproxy-fw.sh ]; then
+	if /usr/sbin/mihomo-normal-tproxy-fw.sh apply >/dev/null 2>&1; then
+		:
+	else
+		logger -t firewall "mihomo-normal-tproxy-fw.sh apply failed (rc=$?)"
+	fi
+fi
+exit 0

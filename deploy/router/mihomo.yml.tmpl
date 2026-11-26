@@ -1,0 +1,585 @@
+secret: "{{MIHOMO_API_SECRET}}"
+proxy-providers:
+  transit3:
+    url: "{{PROVIDER_URL_TRANSIT_3}}"
+    type: http
+    interval: 86400
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:
+      additional-prefix: '[transit3]'
+  transit4:
+    url: "{{PROVIDER_URL_TRANSIT_4}}"
+    type: http
+    interval: 86400
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:
+      additional-prefix: '[transit4]'
+  transit4file:
+    type: file
+    path: /root/.config/mihomo/providers/transit4backup.yaml
+    interval: 86400
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:
+      additional-prefix: '[transit4backup]'
+  transit1:
+    url: "{{PROVIDER_URL_TRANSIT_1}}"
+    type: http
+    interval: 86400
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:
+      additional-prefix: '[transit1]'
+  transit2:
+    url: "{{PROVIDER_URL_TRANSIT_2}}"
+    type: http
+    proxy: 日本-4-transit4
+    path: /root/.config/mihomo/providers/transit2.yaml
+    interval: 86400
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:
+      additional-prefix: '[transit2]'
+proxies:
+- name: 直连
+  type: direct
+  udp: true
+  ip-version: ipv4
+- name: 否决
+  type: reject
+- name: vps-crystal-direct
+  type: trojan
+  server: {{CRYSTAL_IP}}
+  port: 2053
+  password: {{TROJAN_PW_CRYSTAL_DIRECT}}
+  sni: {{CRYSTAL_TLS_SNI}}
+  udp: true
+  skip-cert-verify: false
+  dialer-proxy: TRANSIT-JP
+- name: socks-tw-res
+  type: socks5
+  server: {{TW_RES_HOST}}
+  port: {{TW_RES_PORT}}
+  username: {{TW_RES_USER}}
+  password: {{TW_RES_PASS}}
+  udp: true
+  dialer-proxy: TRANSIT-JP
+- name: vps-crystal-cf-warp
+  type: trojan
+  server: {{CRYSTAL_IP}}
+  port: 2053
+  password: {{TROJAN_PW_CRYSTAL_CF_WARP}}
+  sni: {{CRYSTAL_TLS_SNI}}
+  udp: true
+  skip-cert-verify: false
+  dialer-proxy: TRANSIT-JP
+mixed-port: 7898
+redir-port: 7899
+tproxy-port: 7893
+routing-mark: 255
+ipv6: true
+allow-lan: true
+unified-delay: false
+tcp-concurrent: true
+external-controller: 0.0.0.0:9092
+external-ui: ui
+external-ui-url: https://github.com/MetaCubeX/metacubexd/archive/refs/heads/gh-pages.zip
+geodata-mode: true
+geox-url:
+  geoip: https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip-lite.dat
+  geosite: https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat
+  mmdb: https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/country-lite.mmdb
+  asn: https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb
+find-process-mode: strict
+profile:
+  store-selected: true
+  store-fake-ip: true
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports:
+      - 80
+      - 8080-8880
+      override-destination: false
+    TLS:
+      ports:
+      - 443
+      - 8443
+    QUIC:
+      ports:
+      - 443
+      - 8443
+  skip-domain:
+  - Mijia Cloud
+  - +.push.apple.com
+tun:
+  device: Meta
+  inet4-address:
+  - 172.31.254.1/30
+  enable: false
+  stack: system
+  dns-hijack:
+  - any:53
+  - tcp://any:53
+  auto-route: false
+  auto-redirect: false
+  auto-detect-interface: true
+dns:
+  enable: true
+  listen: 0.0.0.0:1053
+  ipv6: true
+  prefer-h3: false
+  respect-rules: true
+  use-hosts: true
+  use-system-hosts: false
+  enhanced-mode: redir-host
+  default-nameserver:
+  - 223.5.5.5
+  - 119.29.29.29
+  proxy-server-nameserver:
+  - 223.5.5.5
+  - 119.29.29.29
+  nameserver:
+  - https://dns.alidns.com/dns-query#直连
+  - https://doh.pub/dns-query#直连
+  - tls://223.5.5.5:853#直连
+  nameserver-policy:
+    rule-set:tw-res:
+    - https://dns.google/dns-query#出口-tw-res
+    - https://1.1.1.1/dns-query#出口-tw-res
+    rule-set:cf-warp:
+    - https://dns.google/dns-query#出口-cf-warp
+    - https://1.1.1.1/dns-query#出口-cf-warp
+    rule-set:exit-default:
+    - https://dns.google/dns-query#出口-默认
+    - https://1.1.1.1/dns-query#出口-默认
+    +.kaspersky.com,+.kaspersky-labs.com,+.kaspersky.com.cn:
+    - https://dns.alidns.com/dns-query#直连
+    - https://doh.pub/dns-query#直连
+    - tls://223.5.5.5:853#直连
+    ? +.microsoft.com,+.msn.com,+.msn.net,+.bing.com,+.bing.net,+.bingapis.com,+.live.com,+.live.net,+.outlook.com,+.hotmail.com,+.office.com,+.office.net,+.office365.com,+.onedrive.com,+.sharepoint.com,+.sharepointonline.com,+.sway.com,+.powerbi.com,+.microsoftpersonalcontent.com,+.msocdn.com,+.msocsp.com,+.msftconnecttest.com,+.windows.com,+.windows.net,+.windowsupdate.com,+.windowsmedia.com,+.windowsphone.com,+.skype.com,+.skype.net,+.skypeassets.com,+.lync.com,+.xbox.com,+.xboxlive.com,+.xboxservices.com,+.minecraft.net,+.mojang.com,+.azure.com,+.azure.net,+.azureedge.net,+.azurefd.net,+.azurewebsites.net,+.azure-dns.com,+.azure-dns.net,+.cloudapp.net,+.core.windows.net,+.trafficmanager.net,+.visualstudio.com,+.vsassets.io,+.nuget.org,+.dot.net,+.svc.ms,+.mwcname.com,+.microsoftstore.com
+    : - https://dns.alidns.com/dns-query#直连
+      - https://doh.pub/dns-query#直连
+      - tls://223.5.5.5:853#直连
+    +.microsoftonline.com,+.msidentity.com,+.msftauth.net,+.msftauthimages.net,+.passport.net:
+    - https://dns.google/dns-query#出口-默认
+    - https://1.1.1.1/dns-query#出口-默认
+    - tls://8.8.8.8:853#出口-默认
+    - https://dns.alidns.com/dns-query#直连
+    - https://doh.pub/dns-query#直连
+    - tls://223.5.5.5:853#直连
+    geosite:cn,private:
+    - https://dns.alidns.com/dns-query#直连
+    - https://doh.pub/dns-query#直连
+    - tls://223.5.5.5:853#直连
+    geosite:gfw,geolocation-!cn:
+    - https://dns.google/dns-query#出口-默认
+    - https://1.1.1.1/dns-query#出口-默认
+    - tls://8.8.8.8:853#出口-默认
+  fallback:
+  - tls://8.8.8.8:853#出口-默认
+  - https://dns.google/dns-query#出口-默认
+  - https://1.1.1.1/dns-query#出口-默认
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+    - 240.0.0.0/4
+    - 0.0.0.0/32
+    domain:
+    - +.google.com
+    - +.youtube.com
+    - +.twitter.com
+    - +.facebook.com
+    - +.telegram.org
+proxy-groups:
+- name: 默认
+  type: select
+  proxies:
+  - 自动选择
+  - 日本自动
+  - 直连
+  - 香港
+  - 香港自动
+  - 台湾
+  - 台湾自动
+  - 日本
+  - 日本自动
+  - 新加坡
+  - 新加坡自动
+  - 美国
+  - 美国自动
+  - 其它地区
+  - 全部节点
+- name: Google
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: Telegram
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: Twitter
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: 哔哩哔哩
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: 巴哈姆特
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: YouTube
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: NETFLIX
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: Spotify
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: Github
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: 国内
+  type: select
+  proxies:
+  - 直连
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+- name: 其他
+  type: select
+  proxies:
+  - 默认
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 美国
+  - 其它地区
+  - 全部节点
+  - 自动选择
+  - 直连
+- name: 香港
+  type: select
+  include-all: true
+  exclude-type: direct
+  filter: (?i)港|hk|hongkong|hong kong
+- name: 香港自动
+  type: url-test
+  include-all: true
+  exclude-type: direct
+  filter: (?i)港|hk|hongkong|hong kong
+  tolerance: 10
+- name: 台湾
+  type: select
+  include-all: true
+  exclude-type: direct
+  filter: (?i)台|tw|taiwan
+- name: 台湾自动
+  type: url-test
+  include-all: true
+  exclude-type: direct
+  filter: (?i)台|tw|taiwan
+  tolerance: 10
+- name: 日本
+  type: select
+  include-all: true
+  exclude-type: direct
+  filter: (?i)日|jp|japan
+- name: 日本-1-transit1
+  type: url-test
+  use:
+  - transit1
+  filter: (?i)日|jp|japan
+  tolerance: 10
+  empty-fallback: REJECT
+- name: 日本-2-transit2
+  type: url-test
+  use:
+  - transit2
+  filter: (?i)日|jp|japan
+  tolerance: 10
+  empty-fallback: REJECT
+- name: 日本-3-transit3
+  type: url-test
+  use:
+  - transit3
+  filter: (?i)日|jp|japan
+  tolerance: 10
+  empty-fallback: REJECT
+- name: 日本-4-transit4
+  type: url-test
+  use:
+  - transit4
+  - transit4file
+  filter: (?i)日|jp|japan
+  tolerance: 10
+  empty-fallback: REJECT
+- name: 日本自动
+  type: fallback
+  proxies:
+  - 日本-1-transit1
+  - 日本-2-transit2
+  - 日本-3-transit3
+  - 日本-4-transit4
+  url: https://www.gstatic.com/generate_204
+  interval: 300
+  timeout: 5000
+- name: 美国
+  type: select
+  include-all: true
+  exclude-type: direct
+  filter: (?i)美|us|unitedstates|united states
+- name: 美国自动
+  type: url-test
+  include-all: true
+  exclude-type: direct
+  filter: (?i)美|us|unitedstates|united states
+  tolerance: 10
+- name: 新加坡
+  type: select
+  include-all: true
+  exclude-type: direct
+  filter: (?i)(新|sg|singapore)
+- name: 新加坡自动
+  type: url-test
+  include-all: true
+  exclude-type: direct
+  filter: (?i)(新|sg|singapore)
+  tolerance: 10
+- name: 亚洲自动
+  type: url-test
+  include-all: true
+  exclude-type: direct
+  filter: (?i)港|hk|hongkong|hong kong|台|tw|taiwan|日|jp|japan|新|sg|singapore
+  tolerance: 10
+- name: 其它地区
+  type: select
+  include-all: true
+  exclude-type: direct
+  filter: (?i)^(?!.*(?:🇭🇰|🇯🇵|🇺🇸|🇸🇬|🇨🇳|港|hk|hongkong|台|tw|taiwan|日|jp|japan|新|sg|singapore|美|us|unitedstates)).*
+- name: 全部节点
+  type: select
+  include-all: true
+  exclude-type: direct
+- name: 自动选择
+  type: url-test
+  include-all: true
+  exclude-type: direct
+  tolerance: 10
+- name: TRANSIT-JP
+  type: fallback
+  proxies:
+  - 日本-1-transit1
+  - 日本-2-transit2
+  - 日本-3-transit3
+  - 日本-4-transit4
+  url: http://{{CRYSTAL_IP}}:8080/healthz
+  interval: 300
+  lazy: false
+  empty-fallback: 否决
+- name: 出口-crystal
+  type: select
+  proxies:
+  - vps-crystal-direct
+  default-selected: vps-crystal-direct
+  empty-fallback: 否决
+- name: 出口-默认
+  type: select
+  proxies:
+  - 出口-crystal
+  default-selected: 出口-crystal
+  empty-fallback: 否决
+- name: 出口-tw-res
+  type: select
+  proxies:
+  - socks-tw-res
+  default-selected: socks-tw-res
+  empty-fallback: 否决
+- name: 出口-cf-warp
+  type: select
+  proxies:
+  - vps-crystal-cf-warp
+  default-selected: vps-crystal-cf-warp
+  empty-fallback: 否决
+rules:
+- IP-CIDR,{{CRYSTAL_IP}}/32,TRANSIT-JP,no-resolve
+- IP-CIDR,{{TW_RES_HOST}}/32,TRANSIT-JP,no-resolve
+- GEOIP,lan,直连,no-resolve
+- RULE-SET,exit-deny,否决
+- RULE-SET,exit-default,出口-默认
+- RULE-SET,tw-res,出口-tw-res
+- RULE-SET,cf-warp,出口-cf-warp
+- RULE-SET,exit-direct,直连
+- SRC-IP-CIDR,10.10.10.0/24,出口-默认
+- RULE-SET,direct4,直连
+- GEOSITE,CN,直连
+- RULE-SET,chnroute,直连
+- GEOIP,CN,直连
+- MATCH,出口-默认
+listeners:
+- name: sni-exit-default
+  type: socks
+  listen: 127.0.0.1
+  port: 7900
+  udp: true
+  proxy: 出口-默认
+- name: sni-tw-res
+  type: socks
+  listen: 127.0.0.1
+  port: 7901
+  udp: true
+  proxy: 出口-tw-res
+- name: sni-cf-warp
+  type: socks
+  listen: 127.0.0.1
+  port: 7902
+  udp: true
+  proxy: 出口-cf-warp
+rule-providers:
+  exit-deny:
+    type: file
+    behavior: classical
+    format: text
+    path: /root/.config/mihomo/rules/exit-deny.txt
+  exit-default:
+    type: file
+    behavior: classical
+    format: text
+    path: /root/.config/mihomo/rules/exit-default.txt
+  tw-res:
+    type: file
+    behavior: classical
+    format: text
+    path: /root/.config/mihomo/rules/tw-res.txt
+  cf-warp:
+    type: file
+    behavior: classical
+    format: text
+    path: /root/.config/mihomo/rules/cf-warp.txt
+  exit-direct:
+    type: file
+    behavior: classical
+    format: text
+    path: /root/.config/mihomo/rules/exit-direct.txt
+  direct4:
+    type: file
+    behavior: classical
+    format: text
+    path: /root/.config/mihomo/rules/direct4.txt
+  chnroute:
+    type: file
+    behavior: ipcidr
+    format: text
+    path: /root/.config/mihomo/rules/chnroute.txt

@@ -1,0 +1,66 @@
+# ============================================================================
+# /etc/sni-gate/config.yaml — sni-gate 生产配置
+# ----------------------------------------------------------------------------
+# 路由表分工（不要混用）:
+#   sni-gate    : fwmark 0x200/0x200 -> table 102, ip rule pref 5090, TPROXY :18443
+#   Normal      : fwmark 0x100/0x100 -> table 100, ip rule pref 5100, TPROXY :7893
+#   mihomo 自身 : routing-mark 255 (0xff) -> ip rule pref 5205 -> main
+#
+# 监听面:
+#   - 18080 只给 Caddy/uhttpd 反代（approve.example.com basic_auth 之后），不直接对外。
+#   - 18443 是 TPROXY 目标（TCP 与 UDP 同一端口），mangle/filter 规则见 sni-gate-fw.sh。
+# ============================================================================
+
+listen: 127.0.0.1:18080
+
+state_path: /etc/sni-gate/state.json
+journal_path: /etc/sni-gate/journal.jsonl
+
+# mihomo 的 file rule-provider 目录（-d /root 的 IsSafePath 要求，必须在 /root 下）
+rules_dir: /root/.config/mihomo/rules
+
+mihomo:
+  # Phase 4 的 external-controller（Phase 2 期间若仍是 9090，这里同步改成 9090）
+  api: "http://127.0.0.1:9092"
+  secret_file: /etc/sni-gate/mihomo.secret
+
+gate:
+  # TPROXY 目标：配合 sni-gate-fw.sh 的无 --on-ip（0.0.0.0）TPROXY 规则，
+  # 以 IP_TRANSPARENT 绑定 0.0.0.0:18443 才能在 Linux 4.14 上稳定保留原始目的 IP。
+  tcp_listen: 0.0.0.0:18443
+  udp_listen: 0.0.0.0:18443
+  peek_timeout: 500ms
+  tcp_peek_max: 16384
+  udp_peek_max: 1500
+  queue_max: 200000
+  direct_mark: 255
+  # 纯 IP 默认策略：没有任何 SNI / HTTP Host 的连接（含 UDP）在显式 ip_cidr 规则之后
+  # 直接转入本地 7898 的 SOCKS5（默认分流），不入审批队列；置空则退回严格白名单。
+  ip_only_action: "socks5://127.0.0.1:7898"
+  # 默认直连：这些 dnsmasq/Mihomo 域名列表中的域名直接出 WAN（exit-direct，SO_MARK=direct_mark），
+  # 不进入审批队列。state.json 里的显式规则永远优先，可以把某个域名强制改到别的出口或 exit-deny。
+  # 注意 server=/.../127.0.0.1#6053 行里的 #6053 是上游端口，不是注释。
+  default_direct_files:
+    - /etc/dnsmasq.d/apple-domains-direct.conf
+    - /etc/dnsmasq.d/microsoft-domains-direct.conf
+    - /etc/dnsmasq.d/kaspersky-domains-direct.conf
+    - /etc/dnsmasq.d/apple.china.127.0.0.1#6053.conf
+    - /etc/dnsmasq.d/accelerated-domains.china.127.0.0.1#6053.conf
+    - /etc/dnsmasq.d/custom.conf
+  exits:
+    # gate -> mihomo listeners (deploy/router/mihomo.yml.tmpl)
+    exit-default: 127.0.0.1:7900
+    tw-res: "127.0.0.1:7901"
+    cf-warp: "127.0.0.1:7902"
+    # exit-socks1: 127.0.0.1:7901
+
+sandbox:
+  enabled: true
+  script_path: /usr/sbin/sni-gate-fw.sh
+  conf_path: /etc/sni-gate/sandbox-cidrs.conf
+  leases_path: /tmp/dhcp.leases
+  interface: eth0
+  protected_ips:
+    - 10.0.0.1
+    # 请按实际路由器 Tailscale IP 替换，防止将网关自身加入沙箱
+    - 100.64.0.1

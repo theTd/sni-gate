@@ -1,0 +1,32 @@
+# ============================================================================
+# sing-box-sni.service — /etc/systemd/system/sing-box-sni.service
+# ----------------------------------------------------------------------------
+# crystal VPS 上只跑「SNI Trojan 入口」这一件事：
+#   :2053 trojan+TLS  ->  crystal-direct 直出 / crystal-cf-warp 走 WARP endpoint
+# 与既有 ss-server:8443 / uot2:52000 / nginx:443 完全无关，互不触碰。
+#
+# 落盘:
+#   install -m 0644 sing-box-sni.service /etc/systemd/system/sing-box-sni.service
+#   systemctl daemon-reload && systemctl enable --now sing-box-sni
+# ============================================================================
+[Unit]
+Description=sing-box SNI Trojan service
+Documentation=https://sing-box.sagernet.org/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/sing-box run -c /etc/sing-box/config.json
+Restart=on-failure
+RestartSec=3s
+LimitNOFILE=65536
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+#!/bin/sh
+# /etc/firewall.sni-gate — fw3 include (called by /etc/init.d/firewall)
+# Re-applies fail-closed sni-gate rules atomically on every firewall reload.
+# To remove rules manually: /usr/sbin/sni-gate-fw.sh remove
+
+[ -x /usr/sbin/sni-gate-fw.sh ] || exit 0
+if /usr/sbin/sni-gate-fw.sh apply >/dev/null 2>&1; then
+	:
+else
+	logger -t firewall "sni-gate-fw.sh apply failed (rc=$?)"
+fi
+exit 0

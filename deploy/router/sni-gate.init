@@ -1,0 +1,55 @@
+#!/bin/sh /etc/rc.common
+# ============================================================================
+# /etc/init.d/sni-gate — procd 服务（OpenWrt 18.06 / BusyBox ash）
+# ----------------------------------------------------------------------------
+# START=99：在 network/firewall/mihomo 之后启动，确保 127.0.0.1:7900 与 :9092 已就绪。
+# STOP=10 ：先于网络停，但**绝不删除防火墙规则**——沙箱必须保持 fail-closed。
+# 卸载规则只有一条路径：人工执行 /usr/sbin/sni-gate-fw.sh remove（或 rollback-phase3.sh）。
+# ============================================================================
+
+START=99
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/bin/sni-gate
+CONF=/etc/sni-gate/config.yaml
+FW=/usr/sbin/sni-gate-fw.sh
+LOG_TAG=sni-gate
+
+start_service() {
+	if [ ! -x "$PROG" ]; then
+		logger -t "$LOG_TAG" "binary missing: $PROG"
+		return 1
+	fi
+
+	# 规则幂等重建（fw3 reload 会清掉自建链，因此每次启动都重打一遍）
+	if [ -x "$FW" ]; then
+		"$FW" apply >/dev/null 2>&1 || logger -t "$LOG_TAG" "firewall apply failed"
+	fi
+
+	procd_open_instance
+	procd_set_param command "$PROG" serve --config "$CONF"
+	procd_set_param env PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+	procd_set_param respawn 3600 5 5
+	procd_set_param file "$CONF"
+	procd_set_param limits nofile="4096 8192"
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+
+	logger -t "$LOG_TAG" "started (config=$CONF)"
+}
+
+stop_service() {
+	# 只停进程。防火墙规则故意保留：停机期间沙箱仍需 fail-closed。
+	logger -t "$LOG_TAG" "stopped; firewall rules intentionally kept (use sni-gate-fw.sh remove)"
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "$LOG_TAG"
+}

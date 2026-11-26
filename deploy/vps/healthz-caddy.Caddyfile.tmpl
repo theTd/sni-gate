@@ -1,0 +1,28 @@
+# healthz-caddy.Caddyfile — crystal VPS 的本地健康检查端点
+#
+# 用途: Mihomo 代理组 TRANSIT-JP 的 health-check / url-test 打
+#       http://203.0.113.10:8080/healthz (204)，不依赖 Google 的 generate_204，
+#       内地出网可达、且能真实反映 "Trojan+TLS :443 这条链路" 的存活。
+#
+# 部署（二选一）:
+#   1) 独立实例: cp 本文件到 /etc/caddy/healthz.Caddyfile，
+#      改 systemd/caddy 的 -config 或再起一个 `caddy run --config /etc/caddy/healthz.Caddyfile --adapter caddyfile`。
+#   2) 合并: 把下面 :8080 的 site block 原样粘进现有 /etc/caddy/Caddyfile（同一实例可同时监听 443 与 8080）。
+#
+# 约束:
+#   - 只回 204，不写 access log（本块没有 log 指令，Caddy 默认不打 access log）。
+#   - 不占用 443，不触碰 ss-server:8443 / uot2:52000。
+#   - 监听 0.0.0.0 是刻意的：健康检查来自路由器 WAN 侧。
+
+:8080 {
+	# 健康检查路径：固定 204，空 body
+	respond /healthz 204
+
+	# 保险：其余路径一律 404，避免变成通用探测面
+	respond 404
+
+	# 显式关闭 access log（保持与"无 log 指令"一致，防止将来有人加全局 log）
+	log {
+		output discard
+	}
+}

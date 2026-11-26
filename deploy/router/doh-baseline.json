@@ -1,0 +1,68 @@
+[
+  {
+    "match_type": "domain_suffix",
+    "pattern": "cloudflare-dns.com",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "dns.alidns.com",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "dns.google",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "dns.nextdns.io",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "dns.pub",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "dns.quad9.net",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "doh.360.cn",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "doh.dns.sb",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "doh.pub",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "dot.pub",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  },
+  {
+    "match_type": "domain_suffix",
+    "pattern": "mozilla.cloudflare-dns.com",
+    "action": "exit-deny",
+    "note": "防 DoH 绕过路由器 DNS"
+  }
+]

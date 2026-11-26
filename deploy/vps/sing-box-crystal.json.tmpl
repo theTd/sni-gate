@@ -1,0 +1,74 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "inbounds": [
+    {
+      "type": "trojan",
+      "tag": "in-trojan",
+      "listen": "::",
+      "listen_port": 2053,
+      "tcp_fast_open": true,
+      "users": [
+        {
+          "name": "crystal-direct",
+          "password": "{{TROJAN_PW_CRYSTAL_DIRECT}}"
+        },
+        {
+          "name": "crystal-cf-warp",
+          "password": "{{TROJAN_PW_CRYSTAL_CF_WARP}}"
+        }
+      ],
+      "tls": {
+        "enabled": true,
+        "server_name": "{{CRYSTAL_TLS_SNI}}",
+        "alpn": [
+          "h2",
+          "http/1.1"
+        ],
+        "certificate_path": "{{CRYSTAL_TLS_CERT}}",
+        "key_path": "{{CRYSTAL_TLS_KEY}}"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "out-direct"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "auth_user": [
+          "crystal-cf-warp"
+        ],
+        "outbound": "out-cf-warp"
+      }
+    ],
+    "final": "out-direct"
+  },
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "out-cf-warp",
+      "system": false,
+      "address": ["{{WARP_IPV4}}", "{{WARP_IPV6}}"],
+      "private_key": "{{WARP_PRIVATE_KEY}}",
+      "mtu": 1280,
+      "peers": [
+        {
+          "address": "{{WARP_PEER_ENDPOINT}}",
+          "port": "{{WARP_PEER_PORT}}",
+          "public_key": "{{WARP_PEER_PUBKEY}}",
+          "allowed_ips": [
+            "0.0.0.0/0",
+            "::/0"
+          ],
+          "reserved": ["{{WARP_RESERVED_0}}", "{{WARP_RESERVED_1}}", "{{WARP_RESERVED_2}}"]
+        }
+      ]
+    }
+  ]
+}
